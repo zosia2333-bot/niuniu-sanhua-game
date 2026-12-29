@@ -1,0 +1,2422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>奶牛三花抢生菜 · 荷兰猪拔河大作战</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FDF6EB' stroke='%233E2114' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%A5%AC%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="两只荷兰猪拔河抢同一片生菜的魔性点击小游戏！连点奶牛啃生菜往左拽，小心三花龇牙爆发与偷咬！" />
+  <style>
+    :root {
+      --cream: #FDF6EB;
+      --cream-deep: #F4E7D2;
+      --paper: #FFFBF4;
+      --ink: #3E2114;
+      --ink-soft: #7B5642;
+      --niuniu: #2E3B4E;
+      --niuniu-bg: #DCE6F2;
+      --sanhua: #D66B1F;
+      --sanhua-bg: #FDE2C8;
+      --leaf: #6BB32C;
+      --leaf-dark: #498219;
+      --leaf-light: #AEE656;
+      --danger: #D94136;
+      --gold: #E5A01A;
+      --shadow-ink: rgba(62, 33, 20, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--cream);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Rounded Mplus 1c", system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.72) 0%, transparent 45%),
+        radial-gradient(circle at 82% 88%, rgba(242, 224, 192, 0.55) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, #FDF6EB 0%, #F9EFE0 100%);
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    /* Red heartbeat edge vignette when trailing */
+    #danger-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0;
+      background: radial-gradient(ellipse at center, transparent 48%, rgba(217, 65, 54, 0.42) 100%);
+      transition: opacity 0.2s ease;
+    }
+    #danger-vignette.pulse {
+      animation: heartbeat 0.9s ease-in-out infinite;
+    }
+    @keyframes heartbeat {
+      0%, 100% { opacity: calc(var(--danger-strength, 0.5) * 0.45); }
+      18% { opacity: calc(var(--danger-strength, 0.5) * 1.0); }
+      32% { opacity: calc(var(--danger-strength, 0.5) * 0.55); }
+      46% { opacity: calc(var(--danger-strength, 0.5) * 0.92); }
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: calc(10px + var(--safe-top)) 14px calc(12px + var(--safe-bottom));
+      gap: 8px;
+      z-index: 10;
+    }
+
+    /* Header bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .diff-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--cream-deep);
+      color: var(--ink-soft);
+      border: 1.5px solid rgba(62, 33, 20, 0.14);
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 2px solid rgba(62, 33, 20, 0.15);
+      background: var(--paper);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(62, 33, 20, 0.12);
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0 0 rgba(62, 33, 20, 0.12);
+    }
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* HUD: Timer + Tug percentage bar */
+    .hud {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 12px 10px;
+      background: rgba(255, 251, 244, 0.88);
+      border: 2px solid rgba(62, 33, 20, 0.13);
+      border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(62, 33, 20, 0.06);
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .fighter-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .fighter-chip.right {
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+    .avatar-mini {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: contain;
+      background: var(--cream);
+      border: 2px solid rgba(62, 33, 20, 0.14);
+      padding: 1px;
+      flex-shrink: 0;
+    }
+    .avatar-mini.niuniu { border-color: var(--niuniu); background: var(--niuniu-bg); }
+    .avatar-mini.sanhua { border-color: var(--sanhua); background: var(--sanhua-bg); }
+
+    .fighter-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.08;
+    }
+    .fighter-name {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ink-soft);
+    }
+    .fighter-pct {
+      font-size: 19px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .fighter-pct.niuniu { color: var(--niuniu); }
+    .fighter-pct.sanhua { color: var(--sanhua); }
+
+    .timer-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      padding: 3px 10px;
+      border-radius: 14px;
+      background: var(--cream);
+      border: 2px solid rgba(62, 33, 20, 0.14);
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.12s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .timer-val {
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+    .timer-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .timer-pill.urgent {
+      border-color: var(--danger);
+      background: #FFF0EE;
+      animation: timer-pop 0.5s ease-in-out infinite;
+    }
+    .timer-pill.urgent .timer-val,
+    .timer-pill.urgent .timer-label {
+      color: var(--danger);
+    }
+    @keyframes timer-pop {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+
+    /* Strictly synced tug-of-war lettuce bar */
+    .tug-bar-wrap {
+      position: relative;
+      height: 18px;
+      border-radius: 999px;
+      background: #EDE1CC;
+      border: 2px solid rgba(62, 33, 20, 0.22);
+      overflow: hidden;
+      display: flex;
+      align-items: stretch;
+      box-shadow: inset 0 2px 4px rgba(62, 33, 20, 0.12);
+    }
+    .bar-seg {
+      height: 100%;
+      transition: width 0.04s linear;
+    }
+    .bar-niuniu {
+      background: linear-gradient(90deg, #4B6A8E 0%, #2E3B4E 100%);
+      position: relative;
+    }
+    .bar-leaf {
+      background: repeating-linear-gradient(
+        -45deg,
+        #8AD83A,
+        #8AD83A 7px,
+        #6BB32C 7px,
+        #6BB32C 14px
+      );
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .bar-sanhua {
+      background: linear-gradient(90deg, #D66B1F 0%, #F0984B 100%);
+    }
+    .bar-midline {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      margin-left: -1px;
+      background: rgba(255, 255, 255, 0.78);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .bar-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+      min-height: 15px;
+    }
+    .cps-tag.hot { color: var(--leaf-dark); font-weight: 800; }
+    .cps-tag.spam { color: var(--danger); font-weight: 800; }
+
+    /* Event Banner */
+    .event-slot {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .event-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--ink);
+      background: var(--paper);
+      border: 2px solid rgba(62, 33, 20, 0.2);
+      box-shadow: 0 3px 0 rgba(62, 33, 20, 0.1);
+      opacity: 0;
+      transform: translateY(-6px) scale(0.92);
+      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .event-banner.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .event-banner.wheek { background: #FFF5C8; border-color: #D4920E; color: #7C4E00; }
+    .event-banner.popcorn { background: #E9F8DA; border-color: #5DA122; color: #2D5C07; }
+    .event-banner.freeze { background: #E8EEF5; border-color: #5A7088; color: #293B4E; }
+    .event-banner.sneak { background: #FFE6DE; border-color: #D94136; color: #8A1E15; }
+    .event-banner.qte { background: #FFF0BE; border-color: #D97706; color: #7C3500; animation: qte-pulse 0.35s ease-in-out infinite alternate; }
+    .event-banner.yawn { background: #F1EAFD; border-color: #7D64A8; color: #402C64; }
+    .event-banner.burst { background: #FFE3DC; border-color: #C93A2B; color: #881D13; }
+    @keyframes qte-pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Main interactive stage — seamlessly fused with #FDF6EB cream */
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: auto;
+      max-height: 100%;
+      aspect-ratio: 935 / 563;
+      display: block;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    /* Floating hint right below pigs inside tap area */
+    .stage-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-soft);
+      background: rgba(255, 251, 244, 0.85);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1.5px dashed rgba(62, 33, 20, 0.22);
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Big tactile tap pad at bottom for thumbs on mobile */
+    .tap-pad {
+      flex-shrink: 0;
+      width: 100%;
+      min-height: 82px;
+      border-radius: 22px;
+      border: 3px solid var(--ink);
+      background: linear-gradient(180deg, #9EE24E 0%, #6BB32C 100%);
+      color: #213D07;
+      box-shadow: 0 6px 0 var(--ink), 0 10px 20px rgba(73, 130, 25, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.12s ease;
+      position: relative;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    .tap-pad:active, .tap-pad.pressed {
+      transform: translateY(5px) scale(0.985);
+      box-shadow: 0 1px 0 var(--ink), 0 2px 8px rgba(73, 130, 25, 0.2);
+      filter: brightness(1.06);
+    }
+    .tap-pad.wheek-boost {
+      background: linear-gradient(180deg, #FFE46B 0%, #F5AC1B 100%);
+      color: #5C3600;
+      box-shadow: 0 6px 0 var(--ink), 0 10px 26px rgba(229, 160, 26, 0.45);
+    }
+    .tap-pad.qte-boost {
+      background: linear-gradient(180deg, #FF9E5A 0%, #E05025 100%);
+      color: #FFFFFF;
+      box-shadow: 0 6px 0 var(--ink), 0 10px 26px rgba(217, 65, 54, 0.42);
+    }
+    .tap-pad.frozen {
+      background: linear-gradient(180deg, #C7CDD4 0%, #98A2AD 100%);
+      color: #2E3640;
+      box-shadow: 0 6px 0 #4B5563;
+    }
+    .tap-pad-main {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+    .tap-pad-sub {
+      font-size: 11px;
+      font-weight: 800;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    /* Countdown Overlay */
+    #countdown-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 60;
+      background: rgba(253, 246, 235, 0.35);
+      backdrop-filter: blur(2px);
+    }
+    #countdown-overlay.show { display: flex; }
+    .countdown-num {
+      font-size: 112px;
+      font-weight: 900;
+      color: var(--ink);
+      text-shadow:
+        0 6px 0 #FFFFFF,
+        0 10px 24px rgba(62, 33, 20, 0.25);
+      animation: cd-bounce 0.72s cubic-bezier(0.22, 1.5, 0.36, 1) forwards;
+    }
+    .countdown-num.go {
+      font-size: 86px;
+      color: var(--leaf-dark);
+    }
+    @keyframes cd-bounce {
+      0% { transform: scale(1.9) rotate(-6deg); opacity: 0; }
+      35% { transform: scale(0.95) rotate(2deg); opacity: 1; }
+      75% { transform: scale(1.04) rotate(0deg); opacity: 1; }
+      100% { transform: scale(0.86); opacity: 0; }
+    }
+
+    /* Modal Overlays (Intro & Result) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(62, 33, 20, 0.32);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+    .overlay.show { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 26px;
+      padding: 18px 18px 16px;
+      box-shadow: 0 10px 0 var(--ink), 0 22px 44px rgba(62, 33, 20, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      animation: modal-in 0.28s cubic-bezier(0.22, 1.28, 0.36, 1);
+    }
+    @keyframes modal-in {
+      from { transform: translateY(18px) scale(0.94); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .hero-pair {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0 0;
+    }
+    .hero-pig {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      filter: drop-shadow(0 5px 8px rgba(62, 33, 20, 0.14));
+      animation: hero-bob 2.2s ease-in-out infinite;
+    }
+    .hero-pig.sanhua { animation-delay: -0.9s; }
+    @keyframes hero-bob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    .hero-vs {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--leaf-dark);
+      background: #E9F8DA;
+      border: 2px solid #75B830;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .modal-title {
+      font-size: 24px;
+      font-weight: 900;
+      text-align: center;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+    .modal-subtitle {
+      font-size: 13px;
+      text-align: center;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+
+    .rules-box {
+      background: var(--cream);
+      border: 2px solid rgba(62, 33, 20, 0.12);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .rule-dot {
+      font-weight: 900;
+      color: var(--leaf-dark);
+      flex-shrink: 0;
+    }
+
+    .diff-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .diff-btn {
+      padding: 8px 6px;
+      border-radius: 14px;
+      border: 2px solid rgba(62, 33, 20, 0.16);
+      background: var(--cream);
+      color: var(--ink);
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .diff-btn span.d-name { font-size: 14px; font-weight: 900; }
+    .diff-btn span.d-desc { font-size: 10px; color: var(--ink-soft); font-weight: 700; }
+    .diff-btn.active {
+      border-color: var(--ink);
+      background: #FFF1C2;
+      box-shadow: 0 3px 0 var(--ink);
+      transform: translateY(-1px);
+    }
+
+    .record-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      background: var(--cream);
+      border-radius: 14px;
+      padding: 7px 10px;
+      font-size: 12px;
+      border: 1.5px solid rgba(62, 33, 20, 0.1);
+    }
+    .rec-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+    .rec-val { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .rec-lbl { font-size: 10px; font-weight: 700; color: var(--ink-soft); }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 18px;
+      border: 3px solid var(--ink);
+      background: linear-gradient(180deg, #FFE066 0%, #F4AE24 100%);
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--ink);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+    .primary-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .secondary-row {
+      display: flex;
+      gap: 8px;
+    }
+    .secondary-btn {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 14px;
+      border: 2px solid rgba(62, 33, 20, 0.22);
+      background: var(--cream);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Result visual */
+    .result-tear-img {
+      width: 100%;
+      max-height: 158px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+    .result-badge {
+      display: inline-flex;
+      align-self: center;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 900;
+      border: 2px solid var(--ink);
+    }
+    .result-badge.win { background: #DCF7B8; color: #264F06; }
+    .result-badge.lose { background: #FFE0D8; color: #8A241A; }
+    .result-badge.draw { background: #FFF2C2; color: #754C00; }
+
+    .new-best-tag {
+      display: none;
+      align-self: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: #8A4D00;
+      background: #FFE799;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1.5px solid #D4920E;
+    }
+    .new-best-tag.show { display: inline-block; }
+
+    .result-scores {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: var(--cream);
+      border-radius: 16px;
+      padding: 10px 14px;
+      border: 2px solid rgba(62, 33, 20, 0.12);
+    }
+    .rs-col { display: flex; flex-direction: column; align-items: center; }
+    .rs-name { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+    .rs-pct { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .rs-pct.niuniu { color: var(--niuniu); }
+    .rs-pct.sanhua { color: var(--sanhua); }
+    .rs-vs { font-size: 14px; font-weight: 900; color: var(--ink-soft); }
+
+    @media (max-height: 670px) {
+      .app { gap: 5px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
+      .hud { padding: 7px 10px 8px; }
+      .tap-pad { min-height: 66px; }
+      .tap-pad-main { font-size: 19px; }
+      .stage-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="danger-vignette"></div>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">奶牛三花抢生菜</span>
+        <span id="diff-badge" class="diff-badge">干饭</span>
+      </div>
+      <div class="top-actions">
+        <button id="rules-btn" class="icon-btn" title="玩法说明 / 切换难度" aria-label="玩法说明">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.8-2.5 2.2-2.5 4"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>
+          </svg>
+        </button>
+        <button id="mute-btn" class="icon-btn" title="静音开关" aria-label="静音开关">
+          <svg id="mute-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9.5 9.5 0 0 1 0 13"/>
+          </svg>
+          <svg id="mute-icon-off" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="战况面板">
+      <div class="score-row">
+        <div class="fighter-chip left">
+          <img id="hud-niuniu-img" class="avatar-mini niuniu" src="assets/niuniu.png" alt="奶牛" />
+          <div class="fighter-meta">
+            <span class="fighter-name">奶牛（你）</span>
+            <span id="niuniu-pct" class="fighter-pct niuniu">0.0%</span>
+          </div>
+        </div>
+
+        <div id="timer-pill" class="timer-pill">
+          <span id="timer-val" class="timer-val">30.0</span>
+          <span class="timer-label">秒</span>
+        </div>
+
+        <div class="fighter-chip right">
+          <img id="hud-sanhua-img" class="avatar-mini sanhua" src="assets/sanhua.png" alt="三花" />
+          <div class="fighter-meta">
+            <span class="fighter-name">三花（土匪）</span>
+            <span id="sanhua-pct" class="fighter-pct sanhua">0.0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tug-bar-wrap" aria-label="生菜争夺进度条">
+        <div id="bar-niuniu" class="bar-seg bar-niuniu" style="width: 0%"></div>
+        <div id="bar-leaf" class="bar-seg bar-leaf" style="width: 100%"></div>
+        <div id="bar-sanhua" class="bar-seg bar-sanhua" style="width: 0%"></div>
+        <div class="bar-midline"></div>
+      </div>
+
+      <div class="bar-sub">
+        <span id="cps-readout" class="cps-tag">连点节奏：0.0 次/秒</span>
+        <span id="remain-readout">剩余生菜 100%</span>
+      </div>
+    </section>
+
+    <div class="event-slot">
+      <div id="event-banner" class="event-banner"></div>
+    </div>
+
+    <section id="stage-tap" class="stage-wrap" aria-label="拔河舞台点击区">
+      <canvas id="game-canvas" width="935" height="563"></canvas>
+      <div id="stage-hint" class="stage-hint">点击舞台或下方大按钮连点啃生菜（键盘空格也可）</div>
+    </section>
+
+    <button id="tap-pad" class="tap-pad" type="button" aria-label="连点啃生菜">
+      <span id="tap-pad-main" class="tap-pad-main">咔嚓！用力拽</span>
+      <span id="tap-pad-sub" class="tap-pad-sub">稳住节奏 5.5~7 次/秒最香 · 别停手太久！</span>
+    </button>
+  </main>
+
+  <div id="countdown-overlay">
+    <div id="countdown-num" class="countdown-num">3</div>
+  </div>
+
+  <!-- Intro Modal -->
+  <div id="intro-overlay" class="overlay show">
+    <div class="modal-card">
+      <div class="hero-pair">
+        <img id="intro-niuniu" class="hero-pig niuniu" src="assets/niuniu.png" alt="奶牛" />
+        <span class="hero-vs">VS</span>
+        <img id="intro-sanhua" class="hero-pig sanhua" src="assets/sanhua.png" alt="三花" />
+      </div>
+      <h1 class="modal-title">奶牛三花抢生菜</h1>
+      <p class="modal-subtitle">连点屏幕帮<strong>奶牛</strong>啃生菜往左拽，和土匪小霸王<strong>三花</strong>抢同一片菜叶！30 秒或叶子吃完按占比判胜负。</p>
+
+      <div class="rules-box">
+        <div class="rule-item"><span class="rule-dot">🥬</span><span><strong>拼节奏不瞎点</strong>：干饭档约 5.5 次/秒五五开，7 次/秒稳赢，超过 7.5 次/秒狂点会打滑递减。</span></div>
+        <div class="rule-item"><span class="rule-dot">⚡</span><span><strong>别发呆</strong>：停手超过 0.85 秒会被三花偷咬重罚！留意三花龇牙预警的爆发连啃。</span></div>
+        <div class="rule-item"><span class="rule-dot">🎉</span><span><strong>6 种习性事件</strong>：5151 求食叫翻倍、爆米花跳、石化定格、偷咬一口、甩头拔河 QTE、打哈欠。</span></div>
+      </div>
+
+      <div class="diff-group" role="group" aria-label="选择难度">
+        <button class="diff-btn" data-diff="relaxed" type="button">
+          <span class="d-name">悠闲</span>
+          <span class="d-desc">轻松啃菜</span>
+        </button>
+        <button class="diff-btn active" data-diff="foodie" type="button">
+          <span class="d-name">干饭</span>
+          <span class="d-desc">标准校准</span>
+        </button>
+        <button class="diff-btn" data-diff="bandit" type="button">
+          <span class="d-name">土匪</span>
+          <span class="d-desc">极速抢夺</span>
+        </button>
+      </div>
+
+      <div class="record-strip" id="intro-records">
+        <div class="rec-cell"><span id="rec-plays" class="rec-val">0</span><span class="rec-lbl">总场次</span></div>
+        <div class="rec-cell"><span id="rec-winrate" class="rec-val">0%</span><span class="rec-lbl">胜率</span></div>
+        <div class="rec-cell"><span id="rec-best" class="rec-val">0%</span><span class="rec-lbl">最佳占比</span></div>
+      </div>
+
+      <button id="start-btn" class="primary-btn" type="button">开抢！</button>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="result-overlay" class="overlay">
+    <div class="modal-card">
+      <img id="result-tear-img" class="result-tear-img" src="assets/layers/tear-clean.png" alt="生菜撕开" />
+      <div id="result-badge" class="result-badge win">奶牛大获全胜！</div>
+      <div id="new-best-tag" class="new-best-tag">✨ 新纪录！本难度最高占比</div>
+      <p id="result-comment" class="modal-subtitle">奶牛美滋滋抱走大半片生菜！</p>
+
+      <div class="result-scores">
+        <div class="rs-col">
+          <span class="rs-name">奶牛（你）</span>
+          <span id="res-niuniu" class="rs-pct niuniu">0.0%</span>
+        </div>
+        <span class="rs-vs">VS</span>
+        <div class="rs-col">
+          <span class="rs-name">三花</span>
+          <span id="res-sanhua" class="rs-pct sanhua">0.0%</span>
+        </div>
+      </div>
+
+      <div class="record-strip">
+        <div class="rec-cell"><span id="res-plays" class="rec-val">0</span><span class="rec-lbl">总场次</span></div>
+        <div class="rec-cell"><span id="res-winrate" class="rec-val">0%</span><span class="rec-lbl">胜率</span></div>
+        <div class="rec-cell"><span id="res-best" class="rec-val">0%</span><span class="rec-lbl">最佳占比</span></div>
+      </div>
+
+      <button id="retry-btn" class="primary-btn" type="button">再来一局！</button>
+      <div class="secondary-row">
+        <button id="change-diff-btn" class="secondary-btn" type="button">切换难度</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. ASSET REGISTRY (overridable by inline base64 bundle)
+      // ============================================================
+      const ASSETS = window.__EMBEDDED_ASSETS__ || {
+        niuniuAvatar: 'assets/niuniu.png',
+        sanhuaAvatar: 'assets/sanhua.png',
+        tugNeutralL: 'assets/layers/niuniu-neutral.png',
+        tugNeutralR: 'assets/layers/sanhua-neutral.png',
+        tugDraggedL: 'assets/layers/niuniu-dragged.png',
+        tugWinningR: 'assets/layers/sanhua-winning.png',
+        tugDraggedR: 'assets/layers/sanhua-dragged.png',
+        lettuce: 'assets/layers/lettuce-real.png',
+        tearClean: 'assets/layers/tear-clean.png',
+        tugTear: 'assets/tug-tear.png',
+      };
+
+      // Apply UI static images from registry
+      document.getElementById('hud-niuniu-img').src = ASSETS.niuniuAvatar;
+      document.getElementById('hud-sanhua-img').src = ASSETS.sanhuaAvatar;
+      document.getElementById('intro-niuniu').src = ASSETS.niuniuAvatar;
+      document.getElementById('intro-sanhua').src = ASSETS.sanhuaAvatar;
+      document.getElementById('result-tear-img').src = ASSETS.tearClean;
+
+      const imgs = {};
+      function loadImages() {
+        const entries = Object.entries(ASSETS);
+        return Promise.all(entries.map(([key, src]) => new Promise((resolve) => {
+          const im = new Image();
+          im.onload = () => { imgs[key] = im; resolve(); };
+          im.onerror = () => { resolve(); };
+          im.src = src;
+        })));
+      }
+
+      // ============================================================
+      // 2. CONSTANTS & CALIBRATED DIFFICULTY (from README.md)
+      //    干饭档: 5.5 cps ≈ 50/50 draw, 3 cps lose, 7 cps win,
+      //            9 cps drops back to ~draw via diminishing returns
+      // ============================================================
+      const DURATION = 30.0;
+      const TOTAL_LEAF = 100.0;
+      const BITE_BASE = 0.30; // % per clean click (5.5 cps -> 1.65 %/s)
+      const IDLE_THRESHOLD = 0.85; // seconds before sneak-bite penalty
+
+      const DIFFS = {
+        relaxed: {
+          key: 'relaxed',
+          label: '悠闲',
+          aiRate: 1.14,         // average ~1.26 %/s with bursts/frenzy (~4.2 cps)
+          burstInterval: [8.5, 11.5],
+          burstMult: 1.32,
+          frenzyMult: 1.18,
+          idlePenalty: 2.3,
+          eventInterval: [5.2, 7.2],
+          sneakAmount: 2.2,
+        },
+        foodie: {
+          key: 'foodie',
+          label: '干饭',
+          aiRate: 1.48,         // average ~1.65 %/s with bursts/frenzy (~5.5 cps!)
+          burstInterval: [7.0, 9.8],
+          burstMult: 1.45,
+          frenzyMult: 1.28,
+          idlePenalty: 3.8,
+          eventInterval: [4.5, 6.4],
+          sneakAmount: 3.0,
+        },
+        bandit: {
+          key: 'bandit',
+          label: '土匪',
+          aiRate: 1.82,         // average ~2.02 %/s (~6.7 cps!)
+          burstInterval: [5.8, 8.2],
+          burstMult: 1.56,
+          frenzyMult: 1.36,
+          idlePenalty: 5.2,
+          eventInterval: [4.0, 5.8],
+          sneakAmount: 3.9,
+        },
+      };
+
+      // Diminishing returns curve: rewards 5.5~7.2 cps, pulls 9 cps back to ~5.5 eff cps
+      function rhythmEfficiency(cps) {
+        if (cps <= 7.15) return 1.0;
+        const over = cps - 7.15;
+        return Math.max(0.36, 1.0 / (1.0 + 0.285 * Math.pow(over, 1.35)));
+      }
+
+      // ============================================================
+      // 3. LOCAL STORAGE RECORDS & MUTE
+      // ============================================================
+      const STORAGE_KEY = 'niuniu-sanhua-records-v1';
+      function loadStore() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              muted: !!parsed.muted,
+              lastDiff: DIFFS[parsed.lastDiff] ? parsed.lastDiff : 'foodie',
+              stats: {
+                relaxed: parsed.stats?.relaxed || { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+                foodie: parsed.stats?.foodie || { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+                bandit: parsed.stats?.bandit || { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+              },
+            };
+          }
+        } catch (_) {}
+        return {
+          muted: false,
+          lastDiff: 'foodie',
+          stats: {
+            relaxed: { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+            foodie: { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+            bandit: { plays: 0, wins: 0, draws: 0, losses: 0, bestPct: 0 },
+          },
+        };
+      }
+      const store = loadStore();
+      function saveStore() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+      }
+
+      // ============================================================
+      // 4. WEB AUDIO SYNTH (zero external audio files)
+      // ============================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.noiseBuf = null;
+        }
+        unlock() {
+          if (store.muted) return;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            this.ctx = new AC();
+            const len = Math.floor(this.ctx.sampleRate * 0.25);
+            this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = this.noiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        }
+        _ready() { return !store.muted && this.ctx && this.ctx.state === 'running'; }
+
+        crunch(pitchBoost = 0, isSpam = false) {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          // Crisp lettuce snap noise
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'bandpass';
+          filt.frequency.setValueAtTime((isSpam ? 1050 : 1850) + pitchBoost * 110 + Math.random() * 260, now);
+          filt.Q.setValueAtTime(isSpam ? 2.5 : 1.7, now);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(isSpam ? 0.11 : 0.20, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          src.connect(filt).connect(gain).connect(this.ctx.destination);
+          src.start(now); src.stop(now + 0.08);
+          // Subtle chewy pop
+          const osc = this.ctx.createOscillator();
+          const og = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime((isSpam ? 190 : 340) + pitchBoost * 24, now);
+          osc.frequency.exponentialRampToValueAtTime(isSpam ? 110 : 150, now + 0.05);
+          og.gain.setValueAtTime(0.08, now);
+          og.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          osc.connect(og).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.06);
+        }
+
+        enemyChomp() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'bandpass';
+          filt.frequency.setValueAtTime(980 + Math.random() * 180, now);
+          filt.Q.setValueAtTime(2.0, now);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          src.connect(filt).connect(g).connect(this.ctx.destination);
+          src.start(now); src.stop(now + 0.06);
+        }
+
+        wheek() {
+          // Iconic guinea pig "5151~" double whistle!
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          [0, 0.16].forEach((delay, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + delay;
+            const base = idx === 0 ? 780 : 920;
+            osc.frequency.setValueAtTime(base, t);
+            osc.frequency.exponentialRampToValueAtTime(base * 1.9, t + 0.10);
+            osc.frequency.exponentialRampToValueAtTime(base * 1.55, t + 0.14);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.14, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            osc.connect(g).connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.16);
+          });
+        }
+
+        popcorn() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.16);
+          g.gain.setValueAtTime(0.14, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(g).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.21);
+        }
+
+        yawn() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(210, now + 0.42);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.11, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+          osc.connect(g).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.45);
+        }
+
+        freeze() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          [880, 1175, 1397].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + i * 0.035;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.07, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+            osc.connect(g).connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.26);
+          });
+        }
+
+        sneakWarn() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'lowpass'; filt.frequency.setValueAtTime(900, now);
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(145, now + 0.16);
+          g.gain.setValueAtTime(0.12, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(filt).connect(g).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.19);
+        }
+
+        burstWarn() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          [0, 0.09].forEach((d) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'square';
+            const t = now + d;
+            osc.frequency.setValueAtTime(420, t);
+            osc.frequency.linearRampToValueAtTime(600, t + 0.06);
+            g.gain.setValueAtTime(0.045, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+            osc.connect(g).connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.08);
+          });
+        }
+
+        tick(urgent = false) {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(urgent ? 980 : 660, now);
+          g.gain.setValueAtTime(urgent ? 0.11 : 0.07, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+          osc.connect(g).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.07);
+        }
+
+        tear() {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'highpass';
+          filt.frequency.setValueAtTime(900, now);
+          filt.frequency.exponentialRampToValueAtTime(2400, now + 0.22);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.28, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          src.connect(filt).connect(g).connect(this.ctx.destination);
+          src.start(now); src.stop(now + 0.25);
+        }
+
+        fanfare(outcome) {
+          if (!this._ready()) return;
+          const now = this.ctx.currentTime;
+          const notes = outcome === 'win'
+            ? [523, 659, 784, 1047]
+            : outcome === 'draw'
+              ? [523, 587, 523]
+              : [392, 349, 294];
+          notes.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = outcome === 'lose' ? 'triangle' : 'sine';
+            const t = now + i * 0.11;
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.12, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+            osc.connect(g).connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.30);
+          });
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ============================================================
+      // 5. DOM REFERENCES
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const stageTap = document.getElementById('stage-tap');
+      const tapPad = document.getElementById('tap-pad');
+      const tapPadMain = document.getElementById('tap-pad-main');
+      const tapPadSub = document.getElementById('tap-pad-sub');
+      const stageHint = document.getElementById('stage-hint');
+      const dangerVignette = document.getElementById('danger-vignette');
+      const eventBanner = document.getElementById('event-banner');
+
+      const niuniuPctEl = document.getElementById('niuniu-pct');
+      const sanhuaPctEl = document.getElementById('sanhua-pct');
+      const timerPill = document.getElementById('timer-pill');
+      const timerValEl = document.getElementById('timer-val');
+      const barNiuniu = document.getElementById('bar-niuniu');
+      const barLeaf = document.getElementById('bar-leaf');
+      const barSanhua = document.getElementById('bar-sanhua');
+      const cpsReadout = document.getElementById('cps-readout');
+      const remainReadout = document.getElementById('remain-readout');
+      const diffBadge = document.getElementById('diff-badge');
+
+      const introOverlay = document.getElementById('intro-overlay');
+      const resultOverlay = document.getElementById('result-overlay');
+      const countdownOverlay = document.getElementById('countdown-overlay');
+      const countdownNum = document.getElementById('countdown-num');
+
+      // Offscreen canvas for dynamic real-time jagged bite lettuce layer
+      const leafCanvas = document.createElement('canvas');
+      leafCanvas.width = 323;
+      leafCanvas.height = 242;
+      const leafCtx = leafCanvas.getContext('2d');
+
+      // ============================================================
+      // 6. GAME STATE
+      // ============================================================
+      const state = {
+        phase: 'intro', // intro | countdown | playing | tear | result
+        diff: store.lastDiff,
+        timeLeft: DURATION,
+        elapsed: 0,
+        niuniuEaten: 0,
+        sanhuaEaten: 0,
+        clickTimes: [],
+        lastClickAt: 0,
+        idlePenaltyTimer: 0,
+        cps: 0,
+        lastCountdownSec: 6,
+
+        // Smooth camera / tug feel
+        advSmooth: 0,          // -1 (sanhua crushing) .. +1 (niuniu crushing)
+        stageYankX: 0,         // spring offset toward niuniu/sanhua
+        stageYankVel: 0,
+        stageShake: 0,
+        hitstop: 0,
+        tearTimer: 0,
+        tearPopScale: 0,
+
+        // Independent pig animations
+        niuniuLunge: 0,        // 0..1 forward-bite-yank impulse
+        sanhuaLunge: 0,
+        niuniuBitePhase: 0,
+        sanhuaBitePhase: 0,
+        sanhuaBurstWarn: 0,    // >0 telegraphing teeth-chatter warning
+        sanhuaBurstActive: 0,  // >0 bursting rapidly
+        nextBurstIn: 7.5,
+        sanhuaChompAcc: 0,
+        popcornJumpT: 0,       // 0..1 jump cycle
+
+        // Active habit event
+        event: null,           // { type, timer, duration, target, qteHits, qteGoal }
+        nextEventIn: 4.8,
+        eventBannerTimer: 0,
+
+        // Bite notches on lettuce (real jagged semicircles carved per bite!)
+        leftNotches: [],       // [{ yFrac, r }]
+        rightNotches: [],
+
+        // Particles & ripples & floating texts
+        crumbs: [],
+        dust: [],
+        ripples: [],
+        popups: [],
+      };
+
+      // Pre-seed subtle organic lettuce curve marks
+      function resetNotches() {
+        state.leftNotches = [];
+        state.rightNotches = [];
+      }
+
+      // ============================================================
+      // 7. UI SYNC HELPERS
+      // ============================================================
+      function updateMuteUI() {
+        document.getElementById('mute-icon-on').style.display = store.muted ? 'none' : 'block';
+        document.getElementById('mute-icon-off').style.display = store.muted ? 'block' : 'none';
+      }
+      function updateDiffUI() {
+        const d = DIFFS[state.diff];
+        diffBadge.textContent = d.label;
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.diff === state.diff);
+        });
+        const rec = store.stats[state.diff];
+        const wr = rec.plays ? Math.round((rec.wins / rec.plays) * 100) : 0;
+        document.getElementById('rec-plays').textContent = rec.plays;
+        document.getElementById('rec-winrate').textContent = wr + '%';
+        document.getElementById('rec-best').textContent = rec.bestPct.toFixed(1) + '%';
+      }
+      function showBanner(text, cls, duration = 2.2) {
+        eventBanner.textContent = text;
+        eventBanner.className = 'event-banner show ' + cls;
+        state.eventBannerTimer = duration;
+      }
+      function hideBanner() {
+        eventBanner.className = 'event-banner';
+      }
+      function updateHUD() {
+        const n = Math.max(0, state.niuniuEaten);
+        const s = Math.max(0, state.sanhuaEaten);
+        const sum = n + s;
+        const nShow = sum > 100 ? (n / sum) * 100 : n;
+        const sShow = sum > 100 ? (s / sum) * 100 : s;
+        const rem = Math.max(0, 100 - nShow - sShow);
+
+        niuniuPctEl.textContent = nShow.toFixed(1) + '%';
+        sanhuaPctEl.textContent = sShow.toFixed(1) + '%';
+        barNiuniu.style.width = nShow.toFixed(2) + '%';
+        barLeaf.style.width = rem.toFixed(2) + '%';
+        barSanhua.style.width = sShow.toFixed(2) + '%';
+        remainReadout.textContent = `剩余生菜 ${Math.ceil(rem)}%`;
+
+        timerValEl.textContent = Math.max(0, state.timeLeft).toFixed(1);
+        timerPill.classList.toggle('urgent', state.phase === 'playing' && state.timeLeft <= 5.0);
+
+        const cps = state.cps;
+        if (cps > 7.6) {
+          cpsReadout.textContent = `太快打滑！${cps.toFixed(1)} 次/秒`;
+          cpsReadout.className = 'cps-tag spam';
+        } else if (cps >= 5.2 && cps <= 7.3) {
+          cpsReadout.textContent = `好节奏！${cps.toFixed(1)} 次/秒`;
+          cpsReadout.className = 'cps-tag hot';
+        } else {
+          cpsReadout.textContent = `连点节奏：${cps.toFixed(1)} 次/秒`;
+          cpsReadout.className = 'cps-tag';
+        }
+
+        // Trailing danger heartbeat vignette
+        if (state.phase === 'playing' && state.advSmooth < -0.16) {
+          const strength = Math.min(1, (-state.advSmooth - 0.16) / 0.7);
+          dangerVignette.style.setProperty('--danger-strength', strength.toFixed(2));
+          dangerVignette.classList.add('pulse');
+        } else {
+          dangerVignette.classList.remove('pulse');
+          dangerVignette.style.opacity = '0';
+        }
+
+        // Update tap pad style based on active event
+        const ev = state.event;
+        tapPad.classList.remove('wheek-boost', 'qte-boost', 'frozen');
+        if (ev && ev.type === 'wheek') {
+          tapPad.classList.add('wheek-boost');
+          tapPadMain.textContent = '5151~ 双倍啃咬！';
+          tapPadSub.textContent = '奶牛撒娇成功，趁现在疯狂连点！';
+        } else if (ev && ev.type === 'qte') {
+          tapPad.classList.add('qte-boost');
+          tapPadMain.textContent = `甩头爆发！${ev.qteHits}/${ev.qteGoal}`;
+          tapPadSub.textContent = '狂点反击，把三花连猪带菜拽飞！';
+        } else if (ev && ev.type === 'freeze' && ev.target === 'niuniu') {
+          tapPad.classList.add('frozen');
+          tapPadMain.textContent = '石化啦！连点震碎';
+          tapPadSub.textContent = '快点屏幕帮奶牛解冻！';
+        } else {
+          tapPadMain.textContent = '咔嚓！用力拽';
+          tapPadSub.textContent = '稳住节奏 5.5~7 次/秒最香 · 别停手太久！';
+        }
+      }
+
+      // ============================================================
+      // 8. PARTICLES / POPUPS
+      // ============================================================
+      function spawnCrumbs(x, y, dir, count = 6, colorOverride = null) {
+        const colors = colorOverride || ['#8ED13B', '#AEE656', '#6BB32C', '#D8F29A', '#498219'];
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.random() - 0.5) * 2.1 + (dir < 0 ? Math.PI : 0);
+          const spd = 120 + Math.random() * 240;
+          state.crumbs.push({
+            x, y: y + (Math.random() - 0.5) * 44,
+            vx: Math.cos(ang) * spd,
+            vy: -Math.abs(Math.sin(ang)) * spd * 0.7 - 90 - Math.random() * 140,
+            rot: Math.random() * Math.PI * 2,
+            vr: (Math.random() - 0.5) * 14,
+            size: 5 + Math.random() * 8,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            color: colors[Math.floor(Math.random() * colors.length)],
+          });
+        }
+      }
+      function spawnDust(x, y, dir, count = 3) {
+        for (let i = 0; i < count; i++) {
+          state.dust.push({
+            x: x + (Math.random() - 0.5) * 26,
+            y: y + (Math.random() - 0.5) * 8,
+            vx: dir * (40 + Math.random() * 85),
+            vy: -25 - Math.random() * 45,
+            r: 8 + Math.random() * 12,
+            life: 0.38 + Math.random() * 0.25,
+            maxLife: 0.63,
+          });
+        }
+      }
+      function spawnRipple(x, y, color = 'rgba(138, 216, 58, 0.75)') {
+        state.ripples.push({ x, y, r: 10, maxR: 72, life: 0.32, maxLife: 0.32, color });
+      }
+      function spawnPopup(x, y, text, color = '#3E2114', size = 28) {
+        state.popups.push({ x, y, text, color, size, vy: -76, life: 0.72, maxLife: 0.72 });
+      }
+
+      // ============================================================
+      // 9. MATCH LIFECYCLE
+      // ============================================================
+      function resetMatch() {
+        state.timeLeft = DURATION;
+        state.elapsed = 0;
+        state.niuniuEaten = 0;
+        state.sanhuaEaten = 0;
+        state.clickTimes = [];
+        state.lastClickAt = performance.now();
+        state.idlePenaltyTimer = 0;
+        state.cps = 0;
+        state.lastCountdownSec = 6;
+        state.advSmooth = 0;
+        state.stageYankX = 0;
+        state.stageYankVel = 0;
+        state.stageShake = 0;
+        state.hitstop = 0;
+        state.tearTimer = 0;
+        state.niuniuLunge = 0;
+        state.sanhuaLunge = 0;
+        state.sanhuaBurstWarn = 0;
+        state.sanhuaBurstActive = 0;
+        state.nextBurstIn = randRange(DIFFS[state.diff].burstInterval);
+        state.sanhuaChompAcc = 0;
+        state.popcornJumpT = 0;
+        state.event = null;
+        state.nextEventIn = randRange([4.2, 5.8]);
+        state.eventBannerTimer = 0;
+        state.crumbs = [];
+        state.dust = [];
+        state.ripples = [];
+        state.popups = [];
+        resetNotches();
+        hideBanner();
+        updateHUD();
+      }
+
+      function randRange([a, b]) {
+        return a + Math.random() * (b - a);
+      }
+
+      function startCountdown() {
+        sfx.unlock();
+        introOverlay.classList.remove('show');
+        resultOverlay.classList.remove('show');
+        stageHint.style.opacity = '1';
+        resetMatch();
+        state.phase = 'countdown';
+        countdownOverlay.classList.add('show');
+
+        const seq = ['3', '2', '1', '抢!'];
+        let i = 0;
+        const step = () => {
+          if (state.phase !== 'countdown') return;
+          const label = seq[i];
+          countdownNum.textContent = label;
+          countdownNum.className = 'countdown-num' + (i === 3 ? ' go' : '');
+          // restart keyframe animation cleanly
+          void countdownNum.offsetWidth;
+          countdownNum.style.animation = 'none';
+          void countdownNum.offsetWidth;
+          countdownNum.style.animation = '';
+          sfx.tick(i === 3);
+          i++;
+          if (i < seq.length) {
+            setTimeout(step, 680);
+          } else {
+            setTimeout(() => {
+              if (state.phase !== 'countdown') return;
+              countdownOverlay.classList.remove('show');
+              state.phase = 'playing';
+              state.lastClickAt = performance.now();
+              stageHint.style.opacity = '0.9';
+            }, 640);
+          }
+        };
+        step();
+      }
+
+      function finishMatch() {
+        if (state.phase === 'tear' || state.phase === 'result') return;
+        state.phase = 'tear';
+        state.tearTimer = 1.05;
+        state.tearPopScale = 1.25;
+        state.event = null;
+        hideBanner();
+        dangerVignette.classList.remove('pulse');
+        dangerVignette.style.opacity = '0';
+        sfx.tear();
+        // Big lettuce tear burst!
+        spawnCrumbs(468, 272, 1, 18);
+        spawnCrumbs(468, 272, -1, 18);
+        spawnDust(240, 495, -1, 6);
+        spawnDust(700, 495, 1, 6);
+      }
+
+      function showResult() {
+        state.phase = 'result';
+        const sum = state.niuniuEaten + state.sanhuaEaten;
+        const nPct = sum > 100 ? (state.niuniuEaten / sum) * 100 : state.niuniuEaten;
+        const sPct = sum > 100 ? (state.sanhuaEaten / sum) * 100 : state.sanhuaEaten;
+        const diff = nPct - sPct;
+
+        let outcome = 'draw';
+        if (diff > 1.2) outcome = 'win';
+        else if (diff < -1.2) outcome = 'lose';
+
+        // Update localStorage records
+        const rec = store.stats[state.diff];
+        const prevBest = rec.bestPct;
+        rec.plays += 1;
+        if (outcome === 'win') rec.wins += 1;
+        else if (outcome === 'draw') rec.draws += 1;
+        else rec.losses += 1;
+        const isNewBest = nPct > prevBest + 0.05;
+        if (nPct > rec.bestPct) rec.bestPct = Number(nPct.toFixed(1));
+        saveStore();
+        updateDiffUI();
+
+        const badge = document.getElementById('result-badge');
+        const comment = document.getElementById('result-comment');
+        badge.className = 'result-badge ' + outcome;
+        if (outcome === 'win') {
+          badge.textContent = diff > 14 ? '奶牛碾压式干饭！' : '奶牛赢啦！';
+          comment.textContent = '乖顺糯米团爆发啦，三花被拖得直打滑~';
+        } else if (outcome === 'draw') {
+          badge.textContent = '势均力敌 · 平手！';
+          comment.textContent = '两只猪把生菜撕成对称两半，谁也不服谁！';
+        } else {
+          badge.textContent = '三花抢走大片菜！';
+          comment.textContent = '土匪小霸王太凶了，稳住 6~7 次/秒节奏再战！';
+        }
+        document.getElementById('new-best-tag').classList.toggle('show', isNewBest);
+        document.getElementById('res-niuniu').textContent = nPct.toFixed(1) + '%';
+        document.getElementById('res-sanhua').textContent = sPct.toFixed(1) + '%';
+
+        const wr = rec.plays ? Math.round((rec.wins / rec.plays) * 100) : 0;
+        document.getElementById('res-plays').textContent = rec.plays;
+        document.getElementById('res-winrate').textContent = wr + '%';
+        document.getElementById('res-best').textContent = rec.bestPct.toFixed(1) + '%';
+
+        sfx.fanfare(outcome);
+        resultOverlay.classList.add('show');
+      }
+
+      // ============================================================
+      // 10. PLAYER CLICK HANDLER
+      // ============================================================
+      function handlePlayerTap(e) {
+        if (e) e.preventDefault();
+        if (state.phase !== 'playing') return;
+        sfx.unlock();
+        stageHint.style.opacity = '0';
+
+        const now = performance.now();
+        state.clickTimes.push(now);
+        // keep 1.0s rolling window for rhythm cps calculation
+        while (state.clickTimes.length && now - state.clickTimes[0] > 1000) {
+          state.clickTimes.shift();
+        }
+        state.cps = state.clickTimes.length;
+        state.lastClickAt = now;
+        state.idlePenaltyTimer = 0;
+
+        // Visual pad press feedback
+        tapPad.classList.add('pressed');
+        clearTimeout(handlePlayerTap._t);
+        handlePlayerTap._t = setTimeout(() => tapPad.classList.remove('pressed'), 55);
+
+        const ev = state.event;
+        const leftEdgeX = getLeafEdges().leftX;
+
+        // Check if player (Niuniu) is frozen by 石化定格
+        if (ev && ev.type === 'freeze' && ev.target === 'niuniu') {
+          ev.timer -= 0.22; // tapping shakes stone cracks loose!
+          state.stageShake = Math.max(state.stageShake, 6);
+          sfx.crunch(-1, true);
+          spawnCrumbs(260, 270, -1, 4, ['#B8C2CC', '#8B97A3', '#E2E8F0']);
+          spawnPopup(240, 76, '咔嚓裂开!', '#4A5A6A', 24);
+          if (ev.timer <= 0) {
+            state.event = null;
+            spawnPopup(240, 56, '解冻成功!', '#498219', 26);
+          }
+          return;
+        }
+
+        // Check QTE burst event!
+        if (ev && ev.type === 'qte') {
+          ev.qteHits += 1;
+          spawnRipple(leftEdgeX, 275, 'rgba(245, 158, 11, 0.85)');
+          if (ev.qteHits >= ev.qteGoal) {
+            const gain = 6.2;
+            state.niuniuEaten = Math.min(TOTAL_LEAF - state.sanhuaEaten, state.niuniuEaten + gain);
+            state.event = null;
+            // Stun Sanhua momentarily!
+            state.sanhuaBurstActive = 0;
+            state.sanhuaBurstWarn = 0;
+            state.popcornJumpT = 0.01;
+            state.stageYankVel -= 420;
+            state.stageShake = 14;
+            sfx.wheek();
+            spawnCrumbs(leftEdgeX + 20, 270, -1, 14);
+            spawnDust(690, 495, 1, 5);
+            spawnPopup(468, 74, `甩头大爆发 +${gain.toFixed(0)}%!`, '#D97706', 34);
+            if (state.niuniuEaten + state.sanhuaEaten >= TOTAL_LEAF) finishMatch();
+            return;
+          }
+        }
+
+        // Normal calibrated bite with diminishing returns & snowball & wheek multiplier
+        const eff = rhythmEfficiency(state.cps);
+        const isSpam = state.cps > 7.6;
+        const adv = state.niuniuEaten - state.sanhuaEaten;
+        const snowball = adv > 4 ? 1.08 : 1.0;
+        const wheekMult = (ev && ev.type === 'wheek') ? 2.0 : 1.0;
+        const bite = BITE_BASE * eff * snowball * wheekMult;
+
+        state.niuniuEaten = Math.min(TOTAL_LEAF - state.sanhuaEaten, state.niuniuEaten + bite);
+
+        // Add organic jagged bite mark on left edge of live lettuce
+        addNotch(state.leftNotches);
+
+        // Physical impulse & juice
+        state.niuniuLunge = 1.0;
+        state.stageYankVel -= isSpam ? 105 : 225;
+        state.stageShake = Math.max(state.stageShake, isSpam ? 2.5 : 5.2);
+        spawnRipple(leftEdgeX + 12, 272 + (Math.random() - 0.5) * 40, wheekMult > 1 ? 'rgba(245, 176, 30, 0.9)' : 'rgba(138, 216, 58, 0.8)');
+        spawnCrumbs(leftEdgeX + 16, 270, -1, wheekMult > 1 ? 8 : (isSpam ? 2 : 5));
+        if (Math.random() < 0.35 || adv > 6) {
+          spawnDust(175, 495, -1, 2);
+        }
+
+        // Crisp sound
+        const comboPitch = wheekMult > 1 ? 3 : (state.cps >= 5.2 && !isSpam ? 1.5 : 0);
+        sfx.crunch(comboPitch, isSpam);
+
+        if (wheekMult > 1 && Math.random() < 0.25) {
+          spawnPopup(240 + (Math.random() - 0.5) * 34, 72, '双倍咔嚓!', '#D4920E', 26);
+        } else if (isSpam && Math.random() < 0.14) {
+          spawnPopup(240, 74, '滑齿啦!', '#D94136', 24);
+        }
+
+        if (state.niuniuEaten + state.sanhuaEaten >= TOTAL_LEAF) {
+          finishMatch();
+        }
+      }
+
+      function addNotch(arr) {
+        arr.push({
+          yFrac: 0.18 + Math.random() * 0.64,
+          r: 14 + Math.random() * 14,
+          seed: Math.random() * 10,
+        });
+        if (arr.length > 7) arr.shift();
+      }
+
+      // ============================================================
+      // 11. RANDOM HABIT EVENTS (6 types from README)
+      // ============================================================
+      function triggerRandomEvent() {
+        const adv = state.niuniuEaten - state.sanhuaEaten;
+        // Build weighted pool
+        const pool = ['wheek', 'popcorn', 'freeze', 'sneak', 'yawn'];
+        if (adv < -3 || state.advSmooth < -0.1) {
+          pool.push('qte', 'qte', 'qte'); // QTE triggers preferentially when trailing!
+        } else {
+          pool.push('qte');
+        }
+        const type = pool[Math.floor(Math.random() * pool.length)];
+
+        if (type === 'wheek') {
+          state.event = { type: 'wheek', timer: 3.2, duration: 3.2 };
+          showBanner('🎵 5151 求食叫！连点翻倍 3.2 秒', 'wheek', 3.2);
+          spawnPopup(230, 62, '5151~♪', '#D4920E', 34);
+          sfx.wheek();
+        } else if (type === 'popcorn') {
+          state.event = { type: 'popcorn', timer: 2.2, duration: 2.2 };
+          state.popcornJumpT = 0.01;
+          showBanner('🍿 爆米花跳！三花开心暂停啃菜', 'popcorn', 2.2);
+          spawnPopup(690, 68, '蹦哒~!', '#498219', 30);
+          spawnDust(710, 495, 1, 5);
+          sfx.popcorn();
+        } else if (type === 'freeze') {
+          const target = Math.random() < 0.48 ? 'niuniu' : 'sanhua';
+          state.event = { type: 'freeze', timer: 1.8, duration: 1.8, target };
+          if (target === 'niuniu') {
+            showBanner('🗿 石化定格！奶牛僵住，快点解冻', 'freeze', 1.8);
+            spawnPopup(225, 64, '定格!', '#4B5B6B', 32);
+          } else {
+            showBanner('🗿 石化定格！三花僵住，快趁机猛啃', 'freeze', 1.8);
+            spawnPopup(700, 64, '定格!', '#4B5B6B', 32);
+          }
+          sfx.freeze();
+        } else if (type === 'sneak') {
+          const amt = DIFFS[state.diff].sneakAmount;
+          state.event = { type: 'sneak', timer: 0.9, duration: 0.9 };
+          state.sanhuaEaten = Math.min(TOTAL_LEAF - state.niuniuEaten, state.sanhuaEaten + amt);
+          addNotch(state.rightNotches);
+          state.sanhuaLunge = 1.0;
+          state.stageYankVel += 290;
+          state.stageShake = 10;
+          const rx = getLeafEdges().rightX;
+          spawnCrumbs(rx - 14, 272, 1, 9);
+          showBanner(`😼 偷咬一口！三花猛抢 ${amt.toFixed(1)}%`, 'sneak', 1.5);
+          spawnPopup(665, 68, `偷咬 -${amt.toFixed(1)}%`, '#D94136', 28);
+          sfx.sneakWarn();
+          if (state.niuniuEaten + state.sanhuaEaten >= TOTAL_LEAF) finishMatch();
+        } else if (type === 'qte') {
+          state.event = { type: 'qte', timer: 2.5, duration: 2.5, qteHits: 0, qteGoal: 8 };
+          showBanner('⚡ 甩头拔河 QTE！狂点 8 下反击爆发', 'qte', 2.5);
+          sfx.burstWarn();
+        } else if (type === 'yawn') {
+          state.event = { type: 'yawn', timer: 2.6, duration: 2.6 };
+          showBanner('😪 三花打哈欠！啃菜速度大幅变慢', 'yawn', 2.6);
+          spawnPopup(695, 66, 'Zzz~', '#6E5299', 30);
+          sfx.yawn();
+        }
+      }
+
+      // ============================================================
+      // 12. SIMULATION TICK
+      // ============================================================
+      function update(dt) {
+        // Decay ambient animations even on non-playing screens
+        state.niuniuBitePhase += dt * 7.2;
+        state.sanhuaBitePhase += dt * 9.2;
+        state.niuniuLunge = Math.max(0, state.niuniuLunge - dt * 5.8);
+        state.sanhuaLunge = Math.max(0, state.sanhuaLunge - dt * 5.6);
+
+        // Spring yank back to 0
+        const k = 155, damp = 14;
+        state.stageYankVel += (-k * state.stageYankX - damp * state.stageYankVel) * dt;
+        state.stageYankX += state.stageYankVel * dt;
+        state.stageShake = Math.max(0, state.stageShake - dt * 26);
+
+        // Banner timer
+        if (state.eventBannerTimer > 0) {
+          state.eventBannerTimer -= dt;
+          if (state.eventBannerTimer <= 0) hideBanner();
+        }
+
+        // Popcorn jump arc
+        if (state.popcornJumpT > 0) {
+          state.popcornJumpT += dt * 1.9;
+          if (state.popcornJumpT >= 1.0) state.popcornJumpT = 0;
+        }
+
+        // Update particles
+        for (let i = state.crumbs.length - 1; i >= 0; i--) {
+          const c = state.crumbs[i];
+          c.life -= dt;
+          if (c.life <= 0) { state.crumbs.splice(i, 1); continue; }
+          c.vy += 680 * dt;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.rot += c.vr * dt;
+        }
+        for (let i = state.dust.length - 1; i >= 0; i--) {
+          const d = state.dust[i];
+          d.life -= dt;
+          if (d.life <= 0) { state.dust.splice(i, 1); continue; }
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.r += dt * 18;
+        }
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const r = state.ripples[i];
+          r.life -= dt;
+          if (r.life <= 0) { state.ripples.splice(i, 1); continue; }
+          const t = 1 - r.life / r.maxLife;
+          r.r = 10 + t * (r.maxR - 10);
+        }
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const p = state.popups[i];
+          p.life -= dt;
+          if (p.life <= 0) { state.popups.splice(i, 1); continue; }
+          p.y += p.vy * dt;
+          p.vy *= Math.pow(0.28, dt);
+        }
+
+        if (state.phase === 'tear') {
+          state.tearTimer -= dt;
+          state.tearPopScale += (1.0 - state.tearPopScale) * Math.min(1, dt * 12);
+          if (state.tearTimer <= 0) showResult();
+          return;
+        }
+        if (state.phase !== 'playing') return;
+
+        // Timer
+        state.elapsed += dt;
+        state.timeLeft = Math.max(0, DURATION - state.elapsed);
+        if (state.timeLeft <= 5.0) {
+          const secCeil = Math.ceil(state.timeLeft);
+          if (secCeil < state.lastCountdownSec && secCeil >= 1) {
+            state.lastCountdownSec = secCeil;
+            sfx.tick(true);
+          }
+        }
+        if (state.timeLeft <= 0) {
+          finishMatch();
+          return;
+        }
+
+        // Keep cps rolling window fresh
+        const now = performance.now();
+        while (state.clickTimes.length && now - state.clickTimes[0] > 1000) {
+          state.clickTimes.shift();
+        }
+        state.cps = state.clickTimes.length;
+
+        // Smooth tug advantage (-1..+1)
+        const targetAdv = Math.max(-1, Math.min(1, (state.niuniuEaten - state.sanhuaEaten) / 14));
+        state.advSmooth += (targetAdv - state.advSmooth) * Math.min(1, dt * 6.2);
+
+        // Active event timer
+        if (state.event) {
+          state.event.timer -= dt;
+          if (state.event.type === 'popcorn' && state.popcornJumpT === 0 && state.event.timer > 0.5) {
+            state.popcornJumpT = 0.01;
+          }
+          if (state.event.timer <= 0) {
+            state.event = null;
+          }
+        } else {
+          state.nextEventIn -= dt;
+          if (state.nextEventIn <= 0 && state.timeLeft > 2.2) {
+            triggerRandomEvent();
+            state.nextEventIn = randRange(DIFFS[state.diff].eventInterval);
+          }
+        }
+
+        // Idle steal-bite heavy penalty (~0.85s stop tapping)
+        const ev = state.event;
+        const sanhuaPaused = ev && (ev.type === 'popcorn' || (ev.type === 'freeze' && ev.target === 'sanhua'));
+        const idleSec = (now - state.lastClickAt) / 1000;
+        if (!sanhuaPaused && idleSec > IDLE_THRESHOLD && !(ev && ev.type === 'qte')) {
+          state.idlePenaltyTimer -= dt;
+          if (state.idlePenaltyTimer <= 0) {
+            const pen = DIFFS[state.diff].idlePenalty;
+            state.sanhuaEaten = Math.min(TOTAL_LEAF - state.niuniuEaten, state.sanhuaEaten + pen);
+            addNotch(state.rightNotches);
+            state.sanhuaLunge = 1.0;
+            state.stageYankVel += 300;
+            state.stageShake = 11;
+            const rx = getLeafEdges().rightX;
+            spawnCrumbs(rx - 14, 272, 1, 10);
+            spawnPopup(660, 72, `发呆被偷咬 -${pen.toFixed(1)}%`, '#D94136', 28);
+            sfx.sneakWarn();
+            state.idlePenaltyTimer = 0.90;
+            if (state.niuniuEaten + state.sanhuaEaten >= TOTAL_LEAF) { finishMatch(); return; }
+          }
+        } else {
+          state.idlePenaltyTimer = 0.05;
+        }
+
+        // Sanhua bared-teeth burst cycle
+        const cfg = DIFFS[state.diff];
+        if (!sanhuaPaused) {
+          if (state.sanhuaBurstWarn > 0) {
+            state.sanhuaBurstWarn -= dt;
+            if (state.sanhuaBurstWarn <= 0) {
+              state.sanhuaBurstActive = 1.65;
+            }
+          } else if (state.sanhuaBurstActive > 0) {
+            state.sanhuaBurstActive -= dt;
+          } else {
+            state.nextBurstIn -= dt;
+            if (state.nextBurstIn <= 0 && state.timeLeft > 3.0) {
+              state.sanhuaBurstWarn = 0.85;
+              state.nextBurstIn = randRange(cfg.burstInterval);
+              sfx.burstWarn();
+              if (!state.event) showBanner('😬 三花龇牙蓄力！准备爆发连啃', 'burst', 1.4);
+            }
+          }
+
+          // Sanhua eating rate (with snowball + burst + final-leaf frenzy + yawn slow)
+          const remain = TOTAL_LEAF - state.niuniuEaten - state.sanhuaEaten;
+          const snowball = (state.sanhuaEaten - state.niuniuEaten) > 4 ? 1.08 : 1.0;
+          const burstMult = state.sanhuaBurstActive > 0 ? cfg.burstMult : 1.0;
+          const frenzyMult = remain < 24 ? cfg.frenzyMult : 1.0;
+          const yawnMult = (ev && ev.type === 'yawn') ? 0.40 : 1.0;
+          const aiPerSec = cfg.aiRate * snowball * burstMult * frenzyMult * yawnMult;
+          const gain = aiPerSec * dt;
+          state.sanhuaEaten = Math.min(TOTAL_LEAF - state.niuniuEaten, state.sanhuaEaten + gain);
+
+          // Discrete chomp animation & crumbs
+          state.sanhuaChompAcc += gain;
+          if (state.sanhuaChompAcc >= BITE_BASE) {
+            state.sanhuaChompAcc -= BITE_BASE;
+            state.sanhuaLunge = Math.max(state.sanhuaLunge, state.sanhuaBurstActive > 0 ? 1.0 : 0.72);
+            state.stageYankVel += state.sanhuaBurstActive > 0 ? 85 : 52;
+            addNotch(state.rightNotches);
+            const rx = getLeafEdges().rightX;
+            spawnCrumbs(rx - 10, 270, 1, state.sanhuaBurstActive > 0 ? 4 : 2);
+            if (Math.random() < 0.25) spawnDust(745, 495, 1, 1);
+            if (Math.random() < 0.45) sfx.enemyChomp();
+          }
+        }
+
+        if (state.niuniuEaten + state.sanhuaEaten >= TOTAL_LEAF) {
+          finishMatch();
+          return;
+        }
+        updateHUD();
+      }
+
+      // ============================================================
+      // 13. LAYERED CANVAS RENDERER (strictly synced w/ % bar)
+      // ============================================================
+      const BASE_LEAF_LEFT = 257;
+      const BASE_LEAF_RIGHT = 580;
+      const BASE_LEAF_W = 323;
+      const BASE_LEAF_H = 242;
+      const BASE_LEAF_Y = 159;
+
+      function getLeafEdges() {
+        const sum = state.niuniuEaten + state.sanhuaEaten;
+        const nFrac = Math.max(0, (sum > 100 ? state.niuniuEaten / sum : state.niuniuEaten / 100));
+        const sFrac = Math.max(0, (sum > 100 ? state.sanhuaEaten / sum : state.sanhuaEaten / 100));
+        const eatenTotal = Math.min(1, nFrac + sFrac);
+        const inwardEach = eatenTotal * 82.5;
+        const tugBias = (nFrac - sFrac) * 28;
+        const leftX = (225 + inwardEach - tugBias) + 56;
+        const rightX = (682 - inwardEach - tugBias) - 126;
+        return { leftX, rightX, nFrac, sFrac, remainFrac: Math.max(0, 1 - nFrac - sFrac) };
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function renderLiveLettuce(leftMouthX, rightMouthX, centerY, remainFrac, nFrac, sFrac, t) {
+        if (!imgs.lettuce) return;
+        const lw = leafCanvas.width;
+        const lh = leafCanvas.height;
+        leafCtx.clearRect(0, 0, lw, lh);
+        leafCtx.globalCompositeOperation = 'source-over';
+        leafCtx.drawImage(imgs.lettuce, 0, 0, lw, lh);
+
+        // Strictly clip visible horizontal span to eaten fractions (synced w/ top % bar)
+        const srcL = Math.min(lw - 14, nFrac * lw);
+        const srcR = Math.max(srcL + 14, (1 - sFrac) * lw);
+        const sliceW = Math.max(14, srcR - srcL);
+
+        // Carve crisp jagged tooth-bite notches on LEFT & RIGHT edges
+        leafCtx.globalCompositeOperation = 'destination-out';
+        leafCtx.fillStyle = '#000';
+        if (srcL > 0) leafCtx.fillRect(0, 0, srcL, lh);
+        if (srcR < lw) leafCtx.fillRect(srcR, 0, lw - srcR, lh);
+
+        state.leftNotches.forEach((n) => {
+          leafCtx.beginPath();
+          leafCtx.arc(srcL + 2, n.yFrac * lh, n.r, 0, Math.PI * 2);
+          leafCtx.fill();
+        });
+        state.rightNotches.forEach((n) => {
+          leafCtx.beginPath();
+          leafCtx.arc(srcR - 2, n.yFrac * lh, n.r, 0, Math.PI * 2);
+          leafCtx.fill();
+        });
+        leafCtx.globalCompositeOperation = 'source-over';
+
+        // Always span tightly between Niuniu's mouth/paws and Sanhua's mouth/paws (+ tuck under snouts!)
+        const tuckL = 32;
+        const tuckR = 34;
+        const targetLeft = leftMouthX - tuckL;
+        const targetRight = rightMouthX + tuckR;
+        const targetW = Math.max(46, targetRight - targetLeft);
+
+        // Leaf gets progressively thinner vertically as eaten & trembles furiously when low
+        const thinScaleY = 0.36 + 0.64 * Math.pow(remainFrac, 0.52);
+        const vibAmp = remainFrac < 0.30 ? (0.30 - remainFrac) * 26 : (state.stageShake * 0.35);
+        const vibX = Math.sin(t * 58) * vibAmp * 0.35;
+        const vibY = Math.cos(t * 72) * vibAmp * 0.85;
+        const drawH = lh * thinScaleY;
+
+        ctx.save();
+        const midX = (targetLeft + targetRight) / 2 + vibX;
+        const midY = centerY + vibY;
+        ctx.translate(midX, midY);
+
+        // Draw exact eaten slice [srcL, srcR] smoothly spanning between both mouths!
+        ctx.drawImage(
+          leafCanvas,
+          srcL, 0, sliceW, lh,
+          -targetW / 2, -drawH / 2, targetW, drawH
+        );
+
+        // Subtle crispy pale highlight along fresh tear crack when nearly gone (< 34%)
+        if (remainFrac < 0.34) {
+          const crackAlpha = Math.min(1, (0.34 - remainFrac) / 0.24);
+          ctx.strokeStyle = `rgba(60, 42, 18, ${crackAlpha * 0.92})`;
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-4, -drawH * 0.38);
+          ctx.lineTo(7, -drawH * 0.14);
+          ctx.lineTo(-8, drawH * 0.06);
+          ctx.lineTo(6, drawH * 0.28);
+          ctx.lineTo(-3, drawH * 0.42);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(246, 255, 214, ${crackAlpha * 0.82})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-2, -drawH * 0.38);
+          ctx.lineTo(9, -drawH * 0.14);
+          ctx.lineTo(-6, drawH * 0.06);
+          ctx.lineTo(8, drawH * 0.28);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        const W = 935, H = 563;
+        ctx.clearRect(0, 0, W, H);
+        const t = performance.now() / 1000;
+
+        // Warm floor ellipse shadow beneath both pigs
+        ctx.save();
+        ctx.fillStyle = 'rgba(222, 198, 162, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(468, 508, 390, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Settlement TEAR frame!
+        if (state.phase === 'tear' || state.phase === 'result') {
+          const tearImg = imgs.tearClean || imgs.tugTear;
+          if (tearImg) {
+            ctx.save();
+            const shakeX = state.phase === 'tear' ? (Math.random() - 0.5) * 14 * Math.max(0, state.tearTimer) : 0;
+            const shakeY = state.phase === 'tear' ? (Math.random() - 0.5) * 10 * Math.max(0, state.tearTimer) : 0;
+            const bob = state.phase === 'result' ? Math.sin(t * 2.8) * 4 : 0;
+            ctx.translate(W / 2 + shakeX, H / 2 + shakeY + bob);
+            const sc = state.phase === 'tear' ? state.tearPopScale : 0.96;
+            ctx.scale(sc, sc);
+            const iw = tearImg.width, ih = tearImg.height;
+            const fit = Math.min(890 / iw, 515 / ih);
+            ctx.drawImage(tearImg, -iw * fit / 2, -ih * fit / 2, iw * fit, ih * fit);
+            ctx.restore();
+          }
+          renderParticles();
+          return;
+        }
+
+        // Whole-stage tug shift, tilt, zoom & recoil
+        const adv = state.advSmooth;
+        const shakeX = (Math.random() - 0.5) * state.stageShake * 1.4;
+        const shakeY = (Math.random() - 0.5) * state.stageShake * 1.1;
+        const stageShiftX = -adv * 20 + state.stageYankX * 0.42 + shakeX;
+        const stageTilt = -adv * 0.038 + state.stageYankX * 0.0005;
+        const stageZoom = 1.0 + Math.abs(adv) * 0.032;
+
+        ctx.save();
+        ctx.translate(W / 2 + stageShiftX, H / 2 + shakeY);
+        ctx.rotate(stageTilt);
+        ctx.scale(stageZoom, stageZoom);
+        ctx.translate(-W / 2, -H / 2);
+
+        const { nFrac, sFrac, remainFrac } = getLeafEdges();
+        const ev = state.event;
+        const niuniuFrozen = ev && ev.type === 'freeze' && ev.target === 'niuniu';
+        const sanhuaFrozen = ev && ev.type === 'freeze' && ev.target === 'sanhua';
+        const sanhuaYawn = ev && ev.type === 'yawn';
+        const sanhuaBurst = state.sanhuaBurstActive > 0;
+        const sanhuaWarn = state.sanhuaBurstWarn > 0;
+        const isFrenzy = state.phase === 'playing' && remainFrac < 0.24;
+
+        // Crisp smoothstep crossfade (no lingering blurry 50/50 double silhouettes!)
+        const draggedLW = smoothstep(0.18, 0.34, -adv);
+        const winningRW = draggedLW;
+        const draggedRW = smoothstep(0.18, 0.34, adv);
+
+        // Both pigs naturally step inward toward each other as the leaf gets eaten!
+        // Mouth span shrinks cleanly from ~272px at 100% down to ~98px at 0% remaining.
+        const maxInwardTotal = 165;
+        const eatenTotal = Math.min(1, nFrac + sFrac);
+        const inwardEach = eatenTotal * (maxInwardTotal * 0.5);
+        // Whoever ate more also subtly pulls the tug center toward their side
+        const tugBias = (nFrac - sFrac) * 28;
+
+        const nLungeArc = Math.sin(state.niuniuLunge * Math.PI);
+        const sLungeArc = Math.sin(state.sanhuaLunge * Math.PI);
+        const sWarnShake = sanhuaWarn ? Math.sin(t * 60) * 4.5 : 0;
+
+        // Compute nose/body anchors FIRST so live lettuce always clamps right inside both mouths!
+        const nX = 225 + inwardEach - tugBias + nLungeArc * 12 - (state.niuniuLunge * 6);
+        const sX = 682 - inwardEach - tugBias - sLungeArc * 11 + sWarnShake;
+        const nBreath = niuniuFrozen ? 0 : Math.sin(t * 4.4) * 0.017;
+        const sBreath = sanhuaFrozen ? 0 : Math.sin(t * 5.6 + 1.4) * 0.020;
+        const nChew = niuniuFrozen ? 0 : Math.sin(state.niuniuBitePhase) * 2.8;
+        const sChew = sanhuaFrozen ? 0 : Math.sin(state.sanhuaBitePhase) * (sanhuaBurst || isFrenzy ? 5.0 : 3.0);
+        const sJumpY = state.popcornJumpT > 0 ? -Math.sin(state.popcornJumpT * Math.PI) * 112 : 0;
+
+        // Exact aligned mouth X positions (matching local nose offsets +56 on Niuniu, -126 on Sanhua)
+        const leftMouthX = nX + 56;
+        const rightMouthX = sX - 126;
+
+        // --- LAYER 1: LIVE CENTER LETTUCE (clamped seamlessly between BOTH mouths!) ---
+        renderLiveLettuce(
+          leftMouthX,
+          rightMouthX,
+          284 + (nChew + sChew) * 0.15 + sJumpY * 0.18,
+          remainFrac,
+          nFrac,
+          sFrac,
+          t
+        );
+
+        // --- LAYER 2: LEFT PIG (NIUNIU) ---
+        ctx.save();
+        const nY = 510 + nChew * 0.4;
+        const nLean = -adv * 0.11 - state.niuniuLunge * 0.08;
+        ctx.translate(nX, nY);
+        ctx.rotate(nLean);
+        ctx.scale(1 - nBreath * 0.55, 1 + nBreath);
+        if (niuniuFrozen) ctx.filter = 'grayscale(0.95) contrast(1.08) brightness(0.94)';
+
+        // Nose-aligned offsets so crossfade swaps cleanly without double outline offset
+        if (imgs.tugNeutralL && draggedLW < 0.99) {
+          ctx.globalAlpha = 1 - draggedLW;
+          ctx.drawImage(imgs.tugNeutralL, -195, -480, 390, 503);
+        }
+        if (imgs.tugDraggedL && draggedLW > 0.01) {
+          ctx.globalAlpha = draggedLW;
+          ctx.drawImage(imgs.tugDraggedL, -204, -468, 495, 489);
+        }
+        ctx.globalAlpha = 1;
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // --- LAYER 3: RIGHT PIG (SANHUA) ---
+        ctx.save();
+        const sY = 508 + sChew * 0.4 + sJumpY;
+        const sLean = -adv * 0.10 + state.sanhuaLunge * 0.08 + (sanhuaYawn ? 0.08 : 0);
+
+        if ((sanhuaWarn || sanhuaBurst || isFrenzy) && !sanhuaFrozen) {
+          const glow = sanhuaWarn ? 0.30 + Math.sin(t * 28) * 0.15 : 0.20;
+          const grad = ctx.createRadialGradient(sX, sY - 210, 40, sX, sY - 210, 210);
+          grad.addColorStop(0, `rgba(235, 76, 52, ${glow})`);
+          grad.addColorStop(1, 'rgba(235, 76, 52, 0)');
+          ctx.save();
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(sX, sY - 210, 210, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.translate(sX, sY);
+        ctx.rotate(sLean);
+        ctx.scale(1 - sBreath * 0.5, 1 + sBreath);
+        if (sanhuaFrozen) ctx.filter = 'grayscale(0.95) contrast(1.08) brightness(0.94)';
+
+        const neutralRA = Math.max(0, 1 - winningRW - draggedRW);
+        // Nose-aligned offsets (-126) across ALL THREE Sanhua poses!
+        if (imgs.tugNeutralR && neutralRA > 0.01) {
+          ctx.globalAlpha = neutralRA;
+          ctx.drawImage(imgs.tugNeutralR, -222, -447, 445, 471);
+        }
+        if (imgs.tugWinningR && winningRW > 0.01) {
+          ctx.globalAlpha = winningRW;
+          ctx.drawImage(imgs.tugWinningR, -219, -458, 453, 477);
+        }
+        if (imgs.tugDraggedR && draggedRW > 0.01) {
+          ctx.globalAlpha = draggedRW;
+          ctx.drawImage(imgs.tugDraggedR, -226, -372, 546, 392);
+        }
+        ctx.globalAlpha = 1;
+        ctx.filter = 'none';
+
+        if (sanhuaWarn) {
+          ctx.save();
+          ctx.font = '900 30px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#D94136';
+          ctx.fillText('💢 龇牙！', 0, -478 + Math.sin(t * 24) * 5);
+          ctx.restore();
+        } else if (sanhuaYawn) {
+          ctx.save();
+          ctx.font = '900 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#6E5299';
+          ctx.fillText('Zzz', 30 + Math.sin(t * 3) * 8, -468 - ((t * 22) % 24));
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Active QTE pulsing ring right above center leaf
+        if (ev && ev.type === 'qte') {
+          const pct = ev.qteHits / ev.qteGoal;
+          const ringX = (leftMouthX + rightMouthX) / 2, ringY = 128;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ringX, ringY, 48 + Math.sin(t * 24) * 4, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+          ctx.lineWidth = 9;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(ringX, ringY, 48, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+          ctx.strokeStyle = '#EA580C';
+          ctx.lineWidth = 9;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.fillStyle = '#7C2D12';
+          ctx.font = '900 22px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${ev.qteHits}/${ev.qteGoal}`, ringX, ringY);
+          ctx.restore();
+        }
+
+        // Wheek floating musical notes cleanly ABOVE Niuniu's ears
+        if (ev && ev.type === 'wheek') {
+          ctx.save();
+          ctx.font = '900 26px sans-serif';
+          ctx.fillStyle = '#D4920E';
+          ctx.textAlign = 'center';
+          for (let i = 0; i < 3; i++) {
+            const p = ((t * 1.4 + i * 0.33) % 1);
+            ctx.globalAlpha = 1 - p;
+            ctx.fillText(i % 2 === 0 ? '♪' : '51', nX - 55 + i * 48, 86 - p * 46);
+          }
+          ctx.restore();
+        }
+
+        ctx.restore(); // end stage transform
+
+        renderParticles();
+      }
+
+      function renderParticles() {
+        // Dust puffs
+        for (const d of state.dust) {
+          const a = Math.max(0, d.life / d.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a * 0.55;
+          ctx.fillStyle = '#E8D3B0';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Ripples
+        for (const r of state.ripples) {
+          const a = Math.max(0, r.life / r.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a * 0.72;
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = 4 * a + 1.5;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Flying lettuce crumbs
+        for (const c of state.crumbs) {
+          const a = Math.max(0, c.life / c.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.beginPath();
+          ctx.moveTo(-c.size, 0);
+          ctx.quadraticCurveTo(0, -c.size * 0.9, c.size, 0);
+          ctx.quadraticCurveTo(0, c.size * 0.65, -c.size, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Floating text popups
+        for (const p of state.popups) {
+          const a = Math.max(0, Math.min(1, (p.life / p.maxLife) * 1.4));
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.font = `900 ${p.size}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#FFFBF4';
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+          ctx.restore();
+        }
+      }
+
+      // ============================================================
+      // 14. MAIN LOOP & INPUT BINDINGS
+      // ============================================================
+      let lastTs = performance.now();
+      function loop(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Pointerdown gives zero-latency tap response on both mobile & desktop
+      stageTap.addEventListener('pointerdown', handlePlayerTap);
+      tapPad.addEventListener('pointerdown', handlePlayerTap);
+      // Prevent accidental context menu / double-tap zoom
+      [stageTap, tapPad].forEach((el) => {
+        el.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        if (['Space', 'Enter', 'ArrowLeft', 'KeyA', 'KeyJ', 'KeyK'].includes(e.code)) {
+          if (state.phase === 'playing') {
+            handlePlayerTap(e);
+          } else if (state.phase === 'intro' && (e.code === 'Space' || e.code === 'Enter')) {
+            e.preventDefault();
+            startCountdown();
+          } else if (state.phase === 'result' && (e.code === 'Space' || e.code === 'Enter')) {
+            e.preventDefault();
+            startCountdown();
+          }
+        }
+      });
+
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.diff = btn.dataset.diff;
+          store.lastDiff = state.diff;
+          saveStore();
+          updateDiffUI();
+        });
+      });
+
+      document.getElementById('start-btn').addEventListener('click', startCountdown);
+      document.getElementById('retry-btn').addEventListener('click', startCountdown);
+      document.getElementById('change-diff-btn').addEventListener('click', () => {
+        resultOverlay.classList.remove('show');
+        state.phase = 'intro';
+        updateDiffUI();
+        introOverlay.classList.add('show');
+      });
+      document.getElementById('rules-btn').addEventListener('click', () => {
+        if (state.phase === 'countdown') return;
+        if (state.phase === 'playing') {
+          state.phase = 'intro';
+        }
+        resultOverlay.classList.remove('show');
+        updateDiffUI();
+        introOverlay.classList.add('show');
+      });
+      document.getElementById('mute-btn').addEventListener('click', () => {
+        store.muted = !store.muted;
+        saveStore();
+        updateMuteUI();
+        if (!store.muted) sfx.unlock();
+      });
+
+      // Boot
+      updateMuteUI();
+      updateDiffUI();
+      updateHUD();
+      loadImages().then(() => {
+        lastTs = performance.now();
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
